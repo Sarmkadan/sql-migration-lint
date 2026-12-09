@@ -9,5 +9,6 @@
   -->
   <ItemGroup>
     <Compile Remove="tests/**/*.cs" />
+    <Compile Remove="bench/**/*.cs" />
   </ItemGroup>
 </Project>
