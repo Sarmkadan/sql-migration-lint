@@ -7,8 +7,52 @@ namespace SqlMigrationLint;
 
 /// <summary>
 /// Writes lint findings to the console in a human-readable format.
-/// Emits structured log events describing the report run; logging is silent unless a logger is supplied.
 /// </summary>
+/// <remarks>
+/// <para>
+/// <b>Output format.</b> Each finding is written on its own line as
+/// <c>[Severity] RuleName: Message (File:Line)</c>, where <c>Line</c> is printed as <c>0</c> when it is unknown.
+/// When the report has no findings, a single line <c>No issues found. All migrations passed linting.</c> is written instead.
+/// The writer does not print a summary line; error and warning totals are only emitted as log events.
+/// </para>
+/// <para>
+/// <b>Color usage.</b> Each finding line is colored by its <see cref="LintSeverity"/>:
+/// <c>Blocker</c> is red, <c>Danger</c> is dark yellow, <c>Warning</c> is yellow, and any other value is white.
+/// The console foreground color is reset after every line, even when writing fails.
+/// Colors are applied through <see cref="System.Console.ForegroundColor"/> without checking whether standard output
+/// is a terminal, so redirected output may contain color control sequences depending on the runtime.
+/// </para>
+/// <para>
+/// <b>Exit codes.</b> This writer does not set an exit code and does not call <see cref="System.Environment.Exit(int)"/>.
+/// The CLI computes the exit code separately with <see cref="LintReport.ComputeExitCode(LintFindingSeverity)"/>
+/// using <c>--fail-on</c>: <c>0</c> when no finding reaches the threshold, <c>1</c> otherwise.
+/// </para>
+/// <para>
+/// <b>Errors.</b> An <see cref="IOException"/> while writing (for example, a closed stdout or a broken pipe)
+/// is rethrown as <see cref="ReportWriteException"/>, which reports how many findings were written.
+/// </para>
+/// <para>
+/// <b>Logging.</b> Structured events are emitted for the start of the run, each finding (Debug level),
+/// and the final error and warning totals. Logging is silent unless a logger is supplied.
+/// </para>
+/// <para>
+/// <b>Thread safety.</b> An instance holds only a read-only logger reference and no per-call state, so it can be shared.
+/// <see cref="WriteReport(LintReport)"/> is not synchronized: the target <see cref="System.Console"/> and its
+/// <c>ForegroundColor</c> are process-wide, so concurrent calls can interleave lines and colors.
+/// Serialize calls if they may run in parallel.
+/// </para>
+/// </remarks>
+/// <example>
+/// <code>
+/// var report = MigrationLinter.CreateDefault().Lint("Migrations");
+/// var writer = new ConsoleReportWriter();
+///
+/// writer.WriteReport(report);
+///
+/// // Exit 1 if any Error-level finding exists, mirroring the default --fail-on Error.
+/// int exitCode = report.ComputeExitCode(LintFindingSeverity.Error);
+/// </code>
+/// </example>
 public sealed partial class ConsoleReportWriter
 {
     private readonly ILogger<ConsoleReportWriter> _logger;
@@ -23,7 +67,9 @@ public sealed partial class ConsoleReportWriter
     }
 
     /// <summary>
-    /// Writes all findings to the console output with appropriate colors.
+    /// Writes all findings in the report to the console, one line per finding, colored by severity.
+    /// Findings are written in the order they appear in <see cref="LintReport.Findings"/>.
+    /// When there are no findings, writes a single status line instead. Does not set an exit code.
     /// </summary>
     /// <param name="report">The lint report to write.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="report"/> is null.</exception>
