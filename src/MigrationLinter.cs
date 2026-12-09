@@ -17,7 +17,7 @@ public sealed class MigrationLinter
     private LintReport? _lintReport;
 
     /// <summary>
-    /// Gets the report from the most recently completed <see cref="Lint(string)"/> call on this instance, if any.
+    /// Gets the report from the most recently completed <see cref="Lint(string, CancellationToken)"/> call on this instance, if any.
     /// </summary>
     public LintReport? LintReport => _lintReport;
 
@@ -85,9 +85,13 @@ public sealed class MigrationLinter
     /// Lints all migration files under <c>/Migrations</c> relative to <paramref name="rootPath"/>.
     /// </summary>
     /// <param name="rootPath">The directory that contains the <c>Migrations</c> folder.</param>
+    /// <param name="cancellationToken">Token that aborts linting; checked per migration file and forwarded to every rule evaluation.</param>
     /// <returns>A report describing the findings.</returns>
-    public LintReport Lint(string rootPath)
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is cancelled.</exception>
+    public LintReport Lint(string rootPath, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (string.IsNullOrWhiteSpace(rootPath))
             throw new ArgumentException("Root path must be provided.", nameof(rootPath));
 
@@ -117,6 +121,8 @@ public sealed class MigrationLinter
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         foreach (var globalRule in _globalRules)
         {
             AddConfiguredFindings(
@@ -128,6 +134,7 @@ public sealed class MigrationLinter
 
         foreach (var file in migrationFiles)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var migrationFile = parsedMigrationFiles.FirstOrDefault(mf => mf.FilePath.Equals(file, StringComparison.Ordinal));
             if (migrationFile is null)
                 continue;
@@ -148,11 +155,11 @@ public sealed class MigrationLinter
                 Sql = SqlCommentStripper.Strip(migrationFile.UpBody)
             };
 
-            EvaluatePerOperationRules(findings, sqlOperation);
+            EvaluatePerOperationRules(findings, sqlOperation, cancellationToken);
 
             foreach (var addColumn in AddColumnOperationExtractor.Extract(migrationFile))
             {
-                EvaluatePerOperationRules(findings, addColumn);
+                EvaluatePerOperationRules(findings, addColumn, cancellationToken);
             }
         }
 
@@ -195,7 +202,10 @@ public sealed class MigrationLinter
         return SetLintReport(new LintReport(processedFindings, migrationsScanned, processedHasBlockers, processedMaxRisk));
     }
 
-    private void EvaluatePerOperationRules(ICollection<LintFinding> findings, MigrationOperation operation)
+    private void EvaluatePerOperationRules(
+        ICollection<LintFinding> findings,
+        MigrationOperation operation,
+        CancellationToken cancellationToken)
     {
         foreach (var rule in _perOperationRules)
         {
@@ -204,7 +214,7 @@ public sealed class MigrationLinter
                 rule.Name,
                 rule.Severity,
                 () => rule.AppliesTo(operation)
-                    ? new[] { rule.Evaluate(operation) }.OfType<LintFinding>()
+                    ? new[] { rule.Evaluate(operation, cancellationToken) }.OfType<LintFinding>()
                     : Array.Empty<LintFinding>());
         }
     }

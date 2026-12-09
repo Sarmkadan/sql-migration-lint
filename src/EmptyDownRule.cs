@@ -20,8 +20,9 @@ internal sealed class EmptyDownRule : ILintRule
         return operation is SqlOperation;
     }
 
-    public LintFinding? Evaluate(MigrationOperation operation)
+    public LintFinding? Evaluate(MigrationOperation operation, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (operation is not SqlOperation sqlOperation)
         {
             return null;

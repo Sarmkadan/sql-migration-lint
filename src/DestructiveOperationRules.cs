@@ -55,9 +55,11 @@ public static class DestructiveOperationRules
         /// Evaluates the specified migration operation for destructive patterns.
         /// </summary>
         /// <param name="operation">The migration operation to evaluate.</param>
+        /// <param name="cancellationToken">Token checked before evaluating the operation.</param>
         /// <returns>A lint finding if a destructive pattern is detected; otherwise, null.</returns>
-        public LintFinding? Evaluate(MigrationOperation operation)
+        public LintFinding? Evaluate(MigrationOperation operation, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (operation is not SqlOperation sqlOp) return null;
 
             if (!ContainsDropTable(sqlOp.Sql.AsSpan())) return null;
@@ -166,9 +168,11 @@ public static class DestructiveOperationRules
         /// Evaluates the specified migration operation for destructive patterns.
         /// </summary>
         /// <param name="operation">The migration operation to evaluate.</param>
+        /// <param name="cancellationToken">Token checked before evaluating the operation.</param>
         /// <returns>A lint finding if a destructive pattern is detected; otherwise, null.</returns>
-        public LintFinding? Evaluate(MigrationOperation operation)
+        public LintFinding? Evaluate(MigrationOperation operation, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (operation is not SqlOperation sqlOp) return null;
 
             var match = Regex.Match(sqlOp.Sql, @"DROP\s+COLUMN\s+[^;]+;", RegexOptions.IgnoreCase);
@@ -234,9 +238,11 @@ public static class DestructiveOperationRules
         /// Evaluates the specified migration operation for destructive patterns.
         /// </summary>
         /// <param name="operation">The migration operation to evaluate.</param>
+        /// <param name="cancellationToken">Token checked before evaluating the operation.</param>
         /// <returns>A lint finding if a destructive pattern is detected; otherwise, null.</returns>
-        public LintFinding? Evaluate(MigrationOperation operation)
+        public LintFinding? Evaluate(MigrationOperation operation, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (operation is not SqlOperation sqlOp) return null;
 
             var match = Regex.Match(sqlOp.Sql, @"DROP\s+INDEX\s+[^;]+;", RegexOptions.IgnoreCase);
@@ -302,9 +308,11 @@ public static class DestructiveOperationRules
         /// Evaluates the specified migration operation for destructive patterns.
         /// </summary>
         /// <param name="operation">The migration operation to evaluate.</param>
+        /// <param name="cancellationToken">Token checked before evaluating the operation.</param>
         /// <returns>A lint finding if a destructive pattern is detected; otherwise, null.</returns>
-        public LintFinding? Evaluate(MigrationOperation operation)
+        public LintFinding? Evaluate(MigrationOperation operation, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (operation is not SqlOperation sqlOp) return null;
 
             var match = Regex.Match(sqlOp.Sql, @"(sp_rename|ALTER\s+TABLE\s+[^;]+\s+RENAME\s+COLUMN)\s+[^;]+;", RegexOptions.IgnoreCase);
@@ -370,9 +378,11 @@ public static class DestructiveOperationRules
         /// Evaluates the specified migration operation for destructive patterns.
         /// </summary>
         /// <param name="operation">The migration operation to evaluate.</param>
+        /// <param name="cancellationToken">Token checked before evaluating the operation.</param>
         /// <returns>A lint finding if a destructive pattern is detected; otherwise, null.</returns>
-        public LintFinding? Evaluate(MigrationOperation operation)
+        public LintFinding? Evaluate(MigrationOperation operation, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (operation is not SqlOperation sqlOp) return null;
 
             var match = Regex.Match(sqlOp.Sql, @"(sp_rename|ALTER\s+TABLE\s+[^;]+\s+RENAME)\s+[^;]+;", RegexOptions.IgnoreCase);
@@ -438,9 +448,11 @@ public static class DestructiveOperationRules
         /// Evaluates the specified migration operation for destructive patterns.
         /// </summary>
         /// <param name="operation">The migration operation to evaluate.</param>
+        /// <param name="cancellationToken">Token checked before evaluating the operation.</param>
         /// <returns>A lint finding if a destructive pattern is detected; otherwise, null.</returns>
-        public LintFinding? Evaluate(MigrationOperation operation)
+        public LintFinding? Evaluate(MigrationOperation operation, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (operation is not SqlOperation sqlOp) return null;
 
             var match = Regex.Match(sqlOp.Sql, @"(DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)\s+[^;]+;", RegexOptions.IgnoreCase);
@@ -506,9 +518,11 @@ public static class DestructiveOperationRules
         /// Evaluates the specified migration operation for destructive patterns.
         /// </summary>
         /// <param name="operation">The migration operation to evaluate.</param>
+        /// <param name="cancellationToken">Token checked before evaluating the operation.</param>
         /// <returns>A lint finding if a destructive pattern is detected; otherwise, null.</returns>
-        public LintFinding? Evaluate(MigrationOperation operation)
+        public LintFinding? Evaluate(MigrationOperation operation, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (operation is not SqlOperation sqlOp) return null;
 
             var match = Regex.Match(sqlOp.Sql, @"DROP\s+(TABLE|DATABASE|SCHEMA)\s+[^;]+;", RegexOptions.IgnoreCase);

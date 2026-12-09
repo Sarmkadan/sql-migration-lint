@@ -22,8 +22,9 @@ internal sealed class AddNotNullWithoutDefaultRule : ILintRule
                addColumn.TableExists;
     }
 
-    public LintFinding? Evaluate(MigrationOperation operation)
+    public LintFinding? Evaluate(MigrationOperation operation, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (operation is not AddColumnOperation addColumn)
         {
             return null;

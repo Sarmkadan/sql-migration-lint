@@ -19,8 +19,9 @@ internal sealed class DataLossAlterColumnRule : ILintRule
         return operation is AlterColumnOperation;
     }
 
-    public LintFinding? Evaluate(MigrationOperation operation)
+    public LintFinding? Evaluate(MigrationOperation operation, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (operation is not AlterColumnOperation alterColumn)
         {
             return null;

@@ -37,8 +37,9 @@ internal static class LockHeavyOperationRules
             return operation is AlterColumnOperation;
         }
 
-        public LintFinding? Evaluate(MigrationOperation operation)
+        public LintFinding? Evaluate(MigrationOperation operation, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (operation is not AlterColumnOperation alterColumn)
             {
                 return null;
@@ -67,8 +68,9 @@ internal static class LockHeavyOperationRules
             return operation is CreateIndexOperation;
         }
 
-        public LintFinding? Evaluate(MigrationOperation operation)
+        public LintFinding? Evaluate(MigrationOperation operation, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (operation is not CreateIndexOperation createIndex)
             {
                 return null;
@@ -107,8 +109,9 @@ internal static class LockHeavyOperationRules
             return operation is AddForeignKeyOperation;
         }
 
-        public LintFinding? Evaluate(MigrationOperation operation)
+        public LintFinding? Evaluate(MigrationOperation operation, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (operation is not AddForeignKeyOperation fk)
             {
                 return null;
@@ -148,8 +151,9 @@ internal static class LockHeavyOperationRules
             return operation is AddColumnOperation { IsNullable: false } addColumn && addColumn.DefaultValue is null;
         }
 
-        public LintFinding? Evaluate(MigrationOperation operation)
+        public LintFinding? Evaluate(MigrationOperation operation, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (operation is not AddColumnOperation addColumn)
             {
                 return null;

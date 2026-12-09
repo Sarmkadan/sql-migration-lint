@@ -71,8 +71,9 @@ public sealed class AddColumnWithDefaultRule : ILintRule
     }
 
     /// <inheritdoc />
-    public LintFinding? Evaluate(MigrationOperation operation)
+    public LintFinding? Evaluate(MigrationOperation operation, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ValidateOperation(operation);
 
         if (operation is not AddColumnOperation addColumn || IsExemptTable(addColumn.TableName))

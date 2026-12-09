@@ -23,8 +23,9 @@ public sealed class MissingDownMigrationRule : ILintRule, IPerFileLintRule
     public bool AppliesTo(MigrationOperation operation) => operation is SqlOperation;
 
     /// <inheritdoc />
-    public LintFinding? Evaluate(MigrationOperation operation)
+    public LintFinding? Evaluate(MigrationOperation operation, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (operation is not SqlOperation sqlOperation || sqlOperation.File is null)
         {
             return null;
