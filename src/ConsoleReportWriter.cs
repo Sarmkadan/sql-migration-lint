@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -26,6 +27,10 @@ public sealed partial class ConsoleReportWriter
     /// </summary>
     /// <param name="report">The lint report to write.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="report"/> is null.</exception>
+    /// <exception cref="ReportWriteException">
+    /// Thrown when the console output fails with an <see cref="IOException"/> (e.g. closed stdout or broken pipe).
+    /// <see cref="ReportWriteException.PartiallyWrittenFindingCount"/> reports how many findings were fully written.
+    /// </exception>
     public void WriteReport(LintReport report)
     {
         ArgumentNullException.ThrowIfNull(report);
@@ -34,33 +39,64 @@ public sealed partial class ConsoleReportWriter
 
         var errorCount = 0;
         var warningCount = 0;
+        var writtenCount = 0;
 
-        if (report.Findings.Count == 0)
+        try
         {
-            Console.WriteLine("No issues found. All migrations passed linting.");
-        }
-
-        foreach (var finding in report.Findings)
-        {
-            var color = GetSeverityColor(finding.Severity);
-            Console.ForegroundColor = color;
-            Console.WriteLine($"[{finding.Severity}] {finding.RuleName}: {finding.Message} ({finding.File}:{finding.Line ?? 0 })");
-            Console.ResetColor();
-
-            LogFindingDebug(_logger, finding.RuleName, finding.File, finding.Line ?? 0);
-
-            switch (MapToFindingSeverity(finding.Severity))
+            if (report.Findings.Count == 0)
             {
-                case LintFindingSeverity.Error:
-                    errorCount++;
-                    break;
-                case LintFindingSeverity.Warning:
-                    warningCount++;
-                    break;
+                Console.WriteLine("No issues found. All migrations passed linting.");
             }
+
+            foreach (var finding in report.Findings)
+            {
+                try
+                {
+                    Console.ForegroundColor = GetSeverityColor(finding.Severity);
+                    Console.WriteLine($"[{finding.Severity}] {finding.RuleName}: {finding.Message} ({finding.File}:{finding.Line ?? 0 })");
+                }
+                finally
+                {
+                    RestoreConsoleColor();
+                }
+
+                writtenCount++;
+
+                LogFindingDebug(_logger, finding.RuleName, finding.File, finding.Line ?? 0);
+
+                switch (MapToFindingSeverity(finding.Severity))
+                {
+                    case LintFindingSeverity.Error:
+                        errorCount++;
+                        break;
+                    case LintFindingSeverity.Warning:
+                        warningCount++;
+                        break;
+                }
+            }
+        }
+        catch (IOException ex)
+        {
+            throw new ReportWriteException(writtenCount, ex);
         }
 
         LogReportSummary(_logger, errorCount, warningCount);
+    }
+
+    /// <summary>
+    /// Resets the console foreground color. Failures are ignored: this runs in a <c>finally</c> block,
+    /// and when the output stream is already broken the original write error is the one that matters.
+    /// </summary>
+    private static void RestoreConsoleColor()
+    {
+        try
+        {
+            Console.ResetColor();
+        }
+        catch (IOException)
+        {
+            // Output is already failing; do not mask the original exception.
+        }
     }
 
     /// <summary>
