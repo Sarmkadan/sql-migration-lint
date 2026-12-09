@@ -60,17 +60,60 @@ public static class DestructiveOperationRules
         {
             if (operation is not SqlOperation sqlOp) return null;
 
-            var match = Regex.Match(sqlOp.Sql, @"DROP\s+TABLE\s+[^;]+;", RegexOptions.IgnoreCase);
-            if (match.Success)
+            if (!ContainsDropTable(sqlOp.Sql.AsSpan())) return null;
+
+            return new LintFinding(
+                RuleName: Name,
+                Severity: Severity,
+                Message: "DROP TABLE statement permanently removes tables and their data. Consider backing up or using a soft delete approach.",
+                File: sqlOp.File,
+                Line: sqlOp.Line);
+        }
+
+        /// <summary>
+        /// Span-based equivalent of the pattern <c>DROP\s+TABLE\s+[^;]+;</c> (case-insensitive).
+        /// For each <c>DROP</c> followed by whitespace and <c>TABLE</c>, the pattern matches exactly when the
+        /// first <c>;</c> after the whitespace that follows <c>TABLE</c> is at least two characters away,
+        /// because <c>[^;]+</c> needs one non-semicolon character between the whitespace and the terminator.
+        /// </summary>
+        private static bool ContainsDropTable(ReadOnlySpan<char> sql)
+        {
+            const StringComparison comparison = StringComparison.OrdinalIgnoreCase;
+            int offset = 0;
+
+            while (offset < sql.Length)
             {
-                return new LintFinding(
-                    RuleName: Name,
-                    Severity: Severity,
-                    Message: "DROP TABLE statement permanently removes tables and their data. Consider backing up or using a soft delete approach.",
-                    File: sqlOp.File,
-                    Line: sqlOp.Line);
+                int dropAt = sql.Slice(offset).IndexOf("DROP".AsSpan(), comparison);
+                if (dropAt < 0) return false;
+
+                int afterDrop = offset + dropAt + "DROP".Length;
+                offset = afterDrop;
+
+                if (afterDrop >= sql.Length || !char.IsWhiteSpace(sql[afterDrop])) continue;
+
+                int tableAt = SkipWhitespace(sql, afterDrop);
+                if (!MatchesAt(sql, tableAt, "TABLE", comparison)) continue;
+
+                int afterTable = tableAt + "TABLE".Length;
+                if (afterTable >= sql.Length || !char.IsWhiteSpace(sql[afterTable])) continue;
+
+                int semicolonAt = sql.Slice(afterTable).IndexOf(';');
+                if (semicolonAt >= 2) return true;
             }
-            return null;
+
+            return false;
+        }
+
+        private static int SkipWhitespace(ReadOnlySpan<char> sql, int index)
+        {
+            while (index < sql.Length && char.IsWhiteSpace(sql[index])) index++;
+            return index;
+        }
+
+        private static bool MatchesAt(ReadOnlySpan<char> sql, int index, string keyword, StringComparison comparison)
+        {
+            return index + keyword.Length <= sql.Length
+                && sql.Slice(index, keyword.Length).Equals(keyword.AsSpan(), comparison);
         }
 
         string IPerFileLintRule.RuleName => Name;

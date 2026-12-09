@@ -100,6 +100,73 @@ public sealed class DropTableIntegrationTests : IDisposable
         Assert.DoesNotContain(report.Findings, f => f.RuleName == RuleId);
     }
 
+    // Pins current behavior (not the desired one, see the skipped known-gap test above): DROP TABLE text inside a
+    // string literal is still reported because only comments are stripped before scanning.
+    [Theory]
+    [InlineData("INSERT INTO \"Notes\" (\"Body\") VALUES ('DROP TABLE \"Orders\";');")]
+    [InlineData("INSERT INTO \"Notes\" (\"Body\") VALUES ('before DROP TABLE x; after');")]
+    public void Lint_DropTableInsideStringLiteral_StillReportsFinding(string statement)
+    {
+        var path = WriteMigration("20261024110000_NoteAboutDrop", new[]
+        {
+            statement,
+            "CREATE TABLE \"Notes\" (\"Id\" integer PRIMARY KEY, \"Body\" text NOT NULL);"
+        });
+
+        var report = MigrationLinter.CreateDefault().Lint(_root);
+
+        var finding = Assert.Single(report.Findings, f => f.RuleName == RuleId);
+        Assert.Equal(path, finding.File);
+    }
+
+    [Fact]
+    public void Lint_DropTableInCommentsAndStringLiteralsMixedWithLiveDrop_ReportsOnce()
+    {
+        var path = WriteMigration("20261024110000_MixedDropMentions", new[]
+        {
+            "-- DROP TABLE \"Orders\";",
+            "/* DROP TABLE \"Invoices\"; */",
+            "INSERT INTO \"Notes\" (\"Body\") VALUES ('DROP TABLE \"Archive\";');",
+            "drop   table \"LegacyAudit\" ;",
+            "SELECT 1;"
+        });
+
+        var report = MigrationLinter.CreateDefault().Lint(_root);
+
+        // Exactly one finding per file: the live "drop   table" statement triggers it; the commented-out and
+        // literal mentions do not add extra findings.
+        var finding = Assert.Single(report.Findings, f => f.RuleName == RuleId);
+        Assert.Equal(path, finding.File);
+    }
+
+    [Theory]
+    [InlineData("DROP TABLE \"A\";")]
+    [InlineData("drop table \"A\";")]
+    [InlineData("Drop\tTable\n\"A\";")]
+    [InlineData("DROP   TABLE   \"A\"   ;")]
+    public void Lint_DropTableWithVariedCaseAndWhitespace_ReportsFinding(string statement)
+    {
+        WriteMigration("20261024110000_VariedDrop", new[] { statement });
+
+        var report = MigrationLinter.CreateDefault().Lint(_root);
+
+        Assert.Single(report.Findings, f => f.RuleName == RuleId);
+    }
+
+    [Theory]
+    [InlineData("DROP TABLE ;")]
+    [InlineData("DROP TABLE\n;")]
+    [InlineData("DROPTABLE \"A\";")]
+    [InlineData("DROP VIEW \"A\";")]
+    public void Lint_DropTableWithEmptyTargetOrNoKeyword_ReportsNoFinding(string statement)
+    {
+        WriteMigration("20261024110000_UnterminatedDrop", new[] { statement });
+
+        var report = MigrationLinter.CreateDefault().Lint(_root);
+
+        Assert.DoesNotContain(report.Findings, f => f.RuleName == RuleId);
+    }
+
     [Fact]
     public void Lint_SuppressionCommentInMigration_DoesNotSuppressFinding()
     {
