@@ -27,9 +27,13 @@ internal sealed class MissingWhereRule : ILintRule
             return null;
         }
 
-        // Find UPDATE or DELETE statements.
-        // Using Singleline to allow matching across newlines.
-        var matches = Regex.Matches(sqlOperation.Sql, @"\b(UPDATE|DELETE)\b.*?(?:;|$)", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        // Find UPDATE or DELETE statements that start a statement (start of input or right after ';'),
+        // so clauses such as "ON DELETE CASCADE" inside other statements are not matched.
+        // [^;] already spans newlines, so Singleline is not needed.
+        var matches = Regex.Matches(
+            sqlOperation.Sql,
+            @"(?:^|(?<=;))\s*\b(?:UPDATE\s+\S+\s+SET|DELETE\s+FROM)\b[^;]*(?:;|$)",
+            RegexOptions.IgnoreCase);
 
         var offendingStatementCount = 0;
         string? firstOffendingStatement = null;
@@ -40,7 +44,7 @@ internal sealed class MissingWhereRule : ILintRule
             if (!Regex.IsMatch(match.Value, @"\bWHERE\b", RegexOptions.IgnoreCase))
             {
                 offendingStatementCount++;
-                firstOffendingStatement ??= match.Value.Trim().Replace(Environment.NewLine, " ");
+                firstOffendingStatement ??= Regex.Replace(match.Value.Trim(), @"\s+", " ");
             }
         }
 

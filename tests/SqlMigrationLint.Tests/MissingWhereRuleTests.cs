@@ -68,6 +68,47 @@ public sealed class MissingWhereRuleTests
     }
 
     [Fact]
+    public void Evaluate_ForeignKeyWithOnDeleteCascade_ReturnsNull()
+    {
+        var finding = Rule.Evaluate(CreateSqlOperation(
+            "ALTER TABLE Orders ADD CONSTRAINT FK_Orders_Customers FOREIGN KEY (CustomerId) " +
+            "REFERENCES Customers (Id) ON DELETE CASCADE ON UPDATE SET NULL;"));
+
+        Assert.Null(finding);
+    }
+
+    [Fact]
+    public void Evaluate_UpdateSetWithoutWhereTerminatedBySemicolon_ReturnsFinding()
+    {
+        var finding = Rule.Evaluate(CreateSqlOperation("UPDATE t SET x=1;"));
+
+        Assert.NotNull(finding);
+        Assert.Equal("ML101", finding.RuleName);
+        Assert.Contains("First offending statement: 'UPDATE t SET x=1;'.", finding.Message);
+    }
+
+    [Fact]
+    public void Evaluate_MultiLineDeleteWithCrlf_SnippetIsSingleLine()
+    {
+        var finding = Rule.Evaluate(CreateSqlOperation("DELETE\r\n    FROM Customers;\r\n"));
+
+        Assert.NotNull(finding);
+        Assert.Contains("First offending statement: 'DELETE FROM Customers;'.", finding.Message);
+        Assert.DoesNotContain('\r', finding.Message);
+        Assert.DoesNotContain('\n', finding.Message);
+    }
+
+    [Fact]
+    public void Evaluate_UpdateWithWhereFollowedByDelete_CountsOnlyOffendingStatement()
+    {
+        var finding = Rule.Evaluate(CreateSqlOperation(
+            "UPDATE t SET x = 1 WHERE id = 1; DELETE FROM t;"));
+
+        Assert.NotNull(finding);
+        Assert.Contains("Found 1 UPDATE or DELETE statement(s)", finding.Message);
+    }
+
+    [Fact]
     public void Evaluate_NonSqlOperation_ReturnsNull()
     {
         var operation = new AddColumnOperation
