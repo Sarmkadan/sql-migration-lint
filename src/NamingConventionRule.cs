@@ -50,15 +50,19 @@ public sealed class NamingConventionRule : ILintRule, IPerFileLintRule
             return null;
         }
 
+        return FindViolations(sqlOperation).FirstOrDefault();
+    }
+
+    private IEnumerable<LintFinding> FindViolations(SqlOperation sqlOperation)
+    {
         var sql = sqlOperation.Sql;
 
-        var indexMatch = Regex.Match(sql, @"CREATE(?: UNIQUE)? INDEX (?:IF NOT EXISTS )?(\w+)", RegexOptions.IgnoreCase);
-        if (indexMatch.Success)
+        foreach (Match indexMatch in Regex.Matches(sql, @"CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(""[^""]+""|\[[^\]]+\]|`[^`]+`|\w+)", RegexOptions.IgnoreCase))
         {
-            var name = indexMatch.Groups[1].Value;
+            var name = Unquote(indexMatch.Groups[1].Value);
             if (!name.StartsWith(_indexPrefix, StringComparison.Ordinal))
             {
-                return new LintFinding(
+                yield return new LintFinding(
                     RuleName: Name,
                     Severity: Severity,
                     Message: $"Index '{name}' does not start with prefix '{_indexPrefix}'.",
@@ -83,7 +87,7 @@ public sealed class NamingConventionRule : ILintRule, IPerFileLintRule
             
             if (!string.IsNullOrEmpty(expectedPrefix) && !name.StartsWith(expectedPrefix, StringComparison.Ordinal))
             {
-                return new LintFinding(
+                yield return new LintFinding(
                     RuleName: Name,
                     Severity: Severity,
                     Message: $"{type} constraint '{name}' does not start with prefix '{expectedPrefix}'.",
@@ -91,8 +95,28 @@ public sealed class NamingConventionRule : ILintRule, IPerFileLintRule
                     Line: sqlOperation.Line);
             }
         }
+    }
 
-        return null;
+    /// <summary>
+    /// Removes one pair of matching identifier quotes: double quotes, square brackets or backticks.
+    /// Returns the input unchanged when it is not wrapped in a matching pair.
+    /// </summary>
+    /// <param name="identifier">The identifier as it appears in the SQL, possibly quoted.</param>
+    /// <returns>The identifier without its surrounding quotes.</returns>
+    private static string Unquote(string identifier)
+    {
+        if (identifier.Length < 2)
+        {
+            return identifier;
+        }
+
+        var first = identifier[0];
+        var last = identifier[^1];
+        var isQuoted = (first == '"' && last == '"')
+            || (first == '[' && last == ']')
+            || (first == '`' && last == '`');
+
+        return isQuoted ? identifier[1..^1] : identifier;
     }
 
     /// <summary>
@@ -118,8 +142,7 @@ public sealed class NamingConventionRule : ILintRule, IPerFileLintRule
             Sql = SqlCommentStripper.Strip(file.UpBody)
         };
 
-        var finding = Evaluate(sqlOperation);
-        if (finding is not null)
+        foreach (var finding in FindViolations(sqlOperation))
         {
             yield return finding;
         }

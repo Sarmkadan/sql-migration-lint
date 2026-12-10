@@ -100,19 +100,13 @@ EOF
 ### 5. Lint it again
 
 ```bash
-dotnet run --project sql-migration-lint.csproj -- /tmp/sml-sample --ignore ML102
+dotnet run --project sql-migration-lint.csproj -- /tmp/sml-sample
 ```
 
 Output:
 
 ```text
 No issues found. All migrations passed linting.
-```
-
-The `--ignore ML102` flag is needed because the naming check reports a false positive on `CONCURRENTLY`. It reads the word after `CREATE INDEX` as the index name, so it flags the fixed migration with:
-
-```text
-[Warning] ML102: Index 'CONCURRENTLY' does not start with prefix 'IX_'. (/tmp/sml-sample/Migrations/20260101000000_AddOrderStatusIndex.cs:1)
 ```
 
 To disable the check for the whole project, put this in `.sqlmigrationlint.json` in the directory you run the linter from, and pass it with `--config .sqlmigrationlint.json`:
