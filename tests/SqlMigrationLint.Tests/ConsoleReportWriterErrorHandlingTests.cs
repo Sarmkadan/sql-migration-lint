@@ -5,6 +5,7 @@ using Xunit;
 
 namespace SqlMigrationLint.Tests;
 
+[Collection("ConsoleOut")]
 public class ConsoleReportWriterErrorHandlingTests
 {
     /// <summary>

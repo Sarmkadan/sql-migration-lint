@@ -7,6 +7,7 @@ using Xunit;
 
 namespace SqlMigrationLint.Tests;
 
+[Collection("ConsoleOut")]
 public class ConsoleReportWriterLoggingTests
 {
     private sealed record LogEntry(LogLevel Level, int EventId, string Message, IReadOnlyDictionary<string, object?> Values);
