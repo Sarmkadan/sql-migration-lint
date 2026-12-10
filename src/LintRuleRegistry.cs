@@ -50,6 +50,18 @@ internal static class LintRuleRegistry
         rules.Add(NonConcurrentIndexRule.Instance);
         rules.Add(EmptyDownRule.Instance);
         rules.Add(MissingWhereRule.Instance);
+
+        var duplicateNames = rules
+            .GroupBy(rule => rule.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .ToArray();
+        if (duplicateNames.Length > 0)
+        {
+            throw new InvalidOperationException(
+                $"Duplicate per-operation lint rule name(s): {string.Join(", ", duplicateNames)}.");
+        }
+
         return rules;
     }
 

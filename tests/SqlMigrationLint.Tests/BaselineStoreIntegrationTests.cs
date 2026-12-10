@@ -79,9 +79,7 @@ public sealed class BaselineStoreIntegrationTests : IDisposable
         var rerun = MigrationLinter.CreateDefault().Lint(_root);
         var remaining = BaselineStore.FilterFindings(_baselinePath, rerun).ToArray();
 
-        // Only the new statement may survive the filter. NonConcurrentIndexRule is currently registered twice
-        // (LintRuleRegistry and LockHeavyOperationRules.All), so the same finding can appear more than once; the
-        // assertion therefore checks the set of distinct findings rather than the count.
+        // Only the new statement may survive the filter.
         Assert.NotEmpty(remaining);
         Assert.All(remaining, f => Assert.Equal("non-concurrent-index", f.RuleName));
         Assert.All(remaining, f => Assert.Equal(migrationPath, f.File));

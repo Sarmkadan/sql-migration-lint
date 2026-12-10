@@ -59,12 +59,10 @@ Output:
 
 ```text
 [Warning] non-concurrent-index: Statement 'CREATE INDEX' lacks CONCURRENTLY/ONLINE option and will lock the table. Consider adding 'CONCURRENTLY' for PostgreSQL operations. (/tmp/sml-sample/Migrations/20260101000000_AddOrderStatusIndex.cs:1)
-[Warning] non-concurrent-index: Statement 'CREATE INDEX' lacks CONCURRENTLY/ONLINE option and will lock the table. Consider adding 'CONCURRENTLY' for PostgreSQL operations. (/tmp/sml-sample/Migrations/20260101000000_AddOrderStatusIndex.cs:1)
 ```
 
 - `non-concurrent-index` is the rule id. Use it with `--ignore`, or as a key in `.sqlmigrationlint.json`.
 - The `:1` is the line number. SQL-level findings always report line 1 today.
-- The finding appears twice because the rule is currently registered twice. This is a known bug.
 - The exit code is `0`, because the default `--fail-on Error` only fails on errors. Add `--fail-on Warning` to fail on this finding (exit code `1`).
 
 ### 4. Fix it
