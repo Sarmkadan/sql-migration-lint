@@ -35,7 +35,13 @@ public sealed class LintConfig
     /// <summary>
     /// Mapping of rule IDs to their configured severity levels.
     /// </summary>
-    public Dictionary<string, RuleSeverityConfig> Rules { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, RuleSeverityConfig> Rules
+    {
+        get => _rules;
+        set => _rules = value is null ? null! : new Dictionary<string, RuleSeverityConfig>(value, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private Dictionary<string, RuleSeverityConfig> _rules = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Gets or sets the per-rule options, read from the <c>options</c> section keyed by rule id.
@@ -86,7 +92,6 @@ public sealed class LintConfig
 
                 if (config is not null)
                 {
-                    config.Rules = new Dictionary<string, RuleSeverityConfig>(config.Rules, StringComparer.OrdinalIgnoreCase);
                     problems.AddRange(config.Validate());
                 }
             }
@@ -108,9 +113,11 @@ public sealed class LintConfig
     /// <summary>
     /// Gets the effective severity for a given rule based on configuration.
     /// Returns the configured severity if present, otherwise returns the rule's default severity.
+    /// An <c>off</c> rule has no severity of its own, so it also returns <paramref name="defaultSeverity"/>;
+    /// use <see cref="ShouldEvaluateRule"/> to decide whether the rule runs at all.
     /// </summary>
-    /// <param name="ruleName">The name of the rule.</param>
-    /// <param name="defaultSeverity">The rule's default severity.</param>
+    /// <param name="ruleName">The name of the rule, matched case-insensitively.</param>
+    /// <param name="defaultSeverity">The rule's default severity, returned when the rule is unconfigured or set to off.</param>
     /// <returns>The effective severity level.</returns>
     public LintSeverity GetEffectiveSeverity(string ruleName, LintSeverity defaultSeverity)
     {
@@ -118,7 +125,7 @@ public sealed class LintConfig
         {
             return configuredSeverity switch
             {
-                RuleSeverityConfig.Off => LintSeverity.Blocker, // Treat Off as disabled - won't be evaluated
+                RuleSeverityConfig.Off => defaultSeverity,
                 RuleSeverityConfig.Warning => LintSeverity.Warning,
                 RuleSeverityConfig.Error => LintSeverity.Blocker,
                 _ => defaultSeverity

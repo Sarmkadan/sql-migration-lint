@@ -240,6 +240,43 @@ public class LintConfigTests : IDisposable
         Assert.Contains("would exempt every table", ex.Message);
     }
 
+    [Theory]
+    [InlineData(LintSeverity.Warning)]
+    [InlineData(LintSeverity.Blocker)]
+    public void GetEffectiveSeverity_RuleSetToOff_ReturnsDefaultSeverity(LintSeverity defaultSeverity)
+    {
+        var config = new LintConfig
+        {
+            Rules = new() { ["drop-table"] = RuleSeverityConfig.Off }
+        };
+
+        Assert.Equal(defaultSeverity, config.GetEffectiveSeverity("drop-table", defaultSeverity));
+        Assert.False(config.ShouldEvaluateRule("drop-table"));
+    }
+
+    [Fact]
+    public void GetEffectiveSeverity_DirectlyConstructedConfigWithDifferentCase_FindsConfiguredRule()
+    {
+        var config = new LintConfig
+        {
+            Rules = new() { ["ML101"] = RuleSeverityConfig.Error }
+        };
+
+        Assert.Equal(LintSeverity.Blocker, config.GetEffectiveSeverity("ml101", LintSeverity.Warning));
+        Assert.True(config.Rules.ContainsKey("ml101"));
+    }
+
+    [Fact]
+    public void ShouldEvaluateRule_DirectlyConstructedConfigWithDifferentCase_HonoursOff()
+    {
+        var config = new LintConfig
+        {
+            Rules = new() { ["ML101"] = RuleSeverityConfig.Off }
+        };
+
+        Assert.False(config.ShouldEvaluateRule("ml101"));
+    }
+
     private string WriteConfig(string json)
     {
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json");
