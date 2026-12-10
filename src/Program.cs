@@ -132,7 +132,7 @@ public static class Program
             {
                 JsonFormatName => new JsonReportWriter(indented: true),
                 GitHubFormatName => new GitHubAnnotationsWriter(),
-                SarifFormatName => new SarifReportWriter(),
+                SarifFormatName => new SarifReportWriter(Directory.GetCurrentDirectory()),
                 _ => new ConsoleReportWriterAdapter()
             };
 
