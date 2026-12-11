@@ -78,11 +78,10 @@ internal sealed class DuplicateMigrationVersionRule : IGlobalLintRule
     }
 
     /// <summary>
-    /// Extracts the version prefix from a migration file path.
-    /// Supports common migration naming patterns:
-    /// - Numeric prefixes: "0001_AddUserEmail.cs" -> "0001"
-    /// - Timestamp prefixes: "20240315_1234_AddPost.cs" -> "20240315_1234"
-    /// - Any prefix before the first underscore
+    /// Extracts the version prefix from a migration file path: the file name text before the first underscore,
+    /// provided it consists only of ASCII digits. For example, "0001_AddUserEmail.cs" yields "0001" and
+    /// "20240315120000_AddPost.cs" yields "20240315120000". Names without an underscore, a leading underscore,
+    /// or a prefix containing any non-digit (such as "Initial_Create.cs" or "2024abc_Foo.cs") yield null.
     /// </summary>
     /// <param name="filePath">The file path of the migration.</param>
     /// <returns>The version prefix, or null if not determinable.</returns>
@@ -91,34 +90,24 @@ internal sealed class DuplicateMigrationVersionRule : IGlobalLintRule
         if (string.IsNullOrWhiteSpace(filePath))
             return null;
 
-        try
+        // Get just the file name without extension
+        string fileName = System.IO.Path.GetFileNameWithoutExtension(filePath);
+
+        // Find the first underscore
+        int underscoreIndex = fileName.IndexOf('_');
+
+        if (underscoreIndex > 0)
         {
-            // Get just the file name without extension
-            string fileName = System.IO.Path.GetFileNameWithoutExtension(filePath);
+            // Extract everything before the first underscore
+            string prefix = fileName.Substring(0, underscoreIndex);
 
-            // Find the first underscore
-            int underscoreIndex = fileName.IndexOf('_');
-
-            if (underscoreIndex > 0)
+            // Validate it is entirely numeric
+            if (Regex.IsMatch(prefix, "^[0-9]+$"))
             {
-                // Extract everything before the first underscore
-                string prefix = fileName.Substring(0, underscoreIndex);
-
-                // Validate it looks like a version/timestamp
-                // Common patterns: all digits, or timestamp format (YYYYMMDD_HHMM)
-                if (Regex.IsMatch(prefix, "^[0-9]+") ||
-                    Regex.IsMatch(prefix, "^[0-9]{8}_[0-9]{4}"))
-                {
-                    return prefix;
-                }
+                return prefix;
             }
+        }
 
-            return null;
-        }
-        catch
-        {
-            // If anything goes wrong parsing, return null
-            return null;
-        }
+        return null;
     }
 }
