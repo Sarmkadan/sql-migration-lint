@@ -232,28 +232,158 @@ namespace SqlMigrationLint
         /// <returns>The index of the method's closing brace line, or -1 if not found.</returns>
         private static int FindMethodEnd(string[] lines, int startIndex)
         {
+            // An expression-bodied member ("=> expr;") has no braces of its own and ends at its top-level ';'.
+            bool expressionBodied = lines[startIndex].Contains("=>", StringComparison.Ordinal);
+            var states = new Stack<ScanState>();
+            var holeDepths = new Stack<int>();
+            states.Push(ScanState.Code);
             int depth = 0;
             bool opened = false;
 
             for (int i = startIndex; i < lines.Length; i++)
             {
-                foreach (char c in lines[i])
+                string line = lines[i];
+                for (int col = 0; col < line.Length; col++)
                 {
-                    if (c == '{')
+                    char c = line[col];
+                    switch (states.Peek())
                     {
-                        depth++;
-                        opened = true;
-                    }
-                    else if (c == '}')
-                    {
-                        depth--;
-                        if (opened && depth == 0)
-                            return i;
+                        case ScanState.Code:
+                            if (c == '/' && CharAt(line, col + 1) == '/')
+                            {
+                                col = line.Length;
+                            }
+                            else if (c == '\'')
+                            {
+                                col = SkipCharLiteral(line, col);
+                            }
+                            else if (c == '"')
+                            {
+                                states.Push(ScanState.String);
+                            }
+                            else if (c == '@' && CharAt(line, col + 1) == '"')
+                            {
+                                states.Push(ScanState.VerbatimString);
+                                col++;
+                            }
+                            else if (c == '$' && CharAt(line, col + 1) == '"')
+                            {
+                                states.Push(ScanState.InterpolatedString);
+                                col++;
+                            }
+                            else if (((c == '$' && CharAt(line, col + 1) == '@') || (c == '@' && CharAt(line, col + 1) == '$'))
+                                && CharAt(line, col + 2) == '"')
+                            {
+                                states.Push(ScanState.InterpolatedVerbatimString);
+                                col += 2;
+                            }
+                            else if (c == '{')
+                            {
+                                depth++;
+                                opened = true;
+                            }
+                            else if (c == '}')
+                            {
+                                depth--;
+                                if (holeDepths.Count > 0 && depth == holeDepths.Peek())
+                                {
+                                    // Closes an interpolation hole; resume scanning the enclosing string.
+                                    holeDepths.Pop();
+                                    states.Pop();
+                                }
+                                else if (opened && depth == 0 && states.Count == 1 && !expressionBodied)
+                                {
+                                    return i;
+                                }
+                            }
+                            else if (c == ';' && expressionBodied && depth == 0 && states.Count == 1)
+                            {
+                                return i;
+                            }
+                            break;
+
+                        case ScanState.String:
+                            if (c == '\\')
+                                col++;
+                            else if (c == '"')
+                                states.Pop();
+                            break;
+
+                        case ScanState.VerbatimString:
+                            if (c == '"')
+                            {
+                                if (CharAt(line, col + 1) == '"')
+                                    col++;
+                                else
+                                    states.Pop();
+                            }
+                            break;
+
+                        case ScanState.InterpolatedString:
+                        case ScanState.InterpolatedVerbatimString:
+                            bool verbatim = states.Peek() == ScanState.InterpolatedVerbatimString;
+                            if (c == '\\' && !verbatim)
+                                col++;
+                            else if (c == '"')
+                            {
+                                if (verbatim && CharAt(line, col + 1) == '"')
+                                    col++;
+                                else
+                                    states.Pop();
+                            }
+                            else if (c == '{')
+                            {
+                                if (CharAt(line, col + 1) == '{')
+                                {
+                                    col++;
+                                }
+                                else
+                                {
+                                    // "{expr}" hole: its braces are code, so they are counted and it returns here on '}'.
+                                    holeDepths.Push(depth);
+                                    depth++;
+                                    opened = true;
+                                    states.Push(ScanState.Code);
+                                }
+                            }
+                            else if (c == '}' && CharAt(line, col + 1) == '}')
+                            {
+                                col++;
+                            }
+                            break;
                     }
                 }
+
+                // Regular string and char literals cannot span lines; drop the state so one unterminated quote
+                // cannot swallow the rest of the file.
+                if (states.Peek() is ScanState.String or ScanState.InterpolatedString)
+                    states.Pop();
             }
 
             return -1;
+        }
+
+        private enum ScanState
+        {
+            Code,
+            String,
+            VerbatimString,
+            InterpolatedString,
+            InterpolatedVerbatimString,
+        }
+
+        private static char CharAt(string line, int index) => index < line.Length ? line[index] : '\0';
+
+        /// <summary>
+        /// Returns the index of the closing quote of the char literal that opens at <paramref name="start"/>,
+        /// skipping escape sequences such as <c>'\''</c>. Returns <c>line.Length</c> if the literal is unterminated.
+        /// </summary>
+        private static int SkipCharLiteral(string line, int start)
+        {
+            int j = start + 1;
+            while (j < line.Length && line[j] != '\'')
+                j += line[j] == '\\' ? 2 : 1;
+            return j;
         }
 
         /// <summary>
